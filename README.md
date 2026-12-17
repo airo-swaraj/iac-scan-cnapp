@@ -86,7 +86,7 @@ if storing this example in version control.
 Use the same IAM identity that ran Terraform; it is granted cluster admin access:
 
 ```sh
-aws eks update-kubeconfig --region ap-south-1 --name iot-learning
+aws eks update-kubeconfig --region ap-south-1 --name iac-scan-cnapp
 kubectl get nodes
 kubectl get pods -A
 ```
