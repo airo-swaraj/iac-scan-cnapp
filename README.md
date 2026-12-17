@@ -183,7 +183,8 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
 
 The validation job needs no credentials. After it passes, the **FortiCNAPP IaC
 scan** job runs on pushes to `main` and manual runs from `main`. It uses the
-vendor's Code Security action in push mode to scan this repository and publish
+reusable [FortiCNAPP composite action](.github/actions/forticnapp-scan/action.yml),
+which runs the vendor's Code Security action in push mode to scan this repository and publish
 findings to FortiCNAPP. It does not run on pull requests, so PR checks do not
 expose FortiCNAPP credentials to proposed code. PR-diff scanning and PR comments
 are not configured.
@@ -220,7 +221,7 @@ Add these as **repository secrets**, not plain Actions variables:
 
 Use the account domain from the downloaded credentials, without an `https://`
 prefix or URL path. Secrets are mapped into environment variables only for the
-scan job. The generated credential JSON filenames are excluded by `.gitignore`;
+scan action. The generated credential JSON filenames are excluded by `.gitignore`;
 files saved under other names must also stay outside Git.
 
 After adding the secrets, open **Actions > Terraform CI > Run workflow**, select
@@ -240,11 +241,13 @@ Open **Actions > Terraform CI > select a run > Summary**. The **FortiCNAPP IaC
 scan report** shows:
 
 - Repository, scanned commit, branch, and completion time.
-- Total, actively failed, passed, and suppressed check counts.
-- A severity table that separates failed checks from passed and suppressed ones.
+- The number of active failed findings.
+- A severity table containing only severities with active failed findings.
 - Failed checks sorted by severity, with policy IDs, resources, descriptions,
   and file/line links to the scanned commit.
-- Expandable tables containing every passed or suppressed check.
+
+Passed and suppressed checks are not displayed or included in severity totals.
+For example, a passed Critical check does not create a Critical severity row.
 
 Developers need access to this GitHub repository, but not to the FortiCNAPP
 console. The existing **results-push** artifact still contains the raw report.
@@ -263,6 +266,46 @@ To test the formatter locally (Node.js >= 18, no packages to install):
 ```sh
 node --test tests/render-iac-report.test.mjs
 ```
+
+### Reuse the scan action in another repository
+
+The package in [.github/actions/forticnapp-scan](.github/actions/forticnapp-scan)
+owns credential validation, scanning, report verification, and summary rendering.
+The renderer is bundled with the action and resolved using `github.action_path`,
+so it does not depend on scripts in the caller's repository.
+
+After adding the same three secrets to another repository, call it from a job:
+
+```yaml
+jobs:
+  cnapp-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: airo-swaraj/iac-scan-cnapp/.github/actions/forticnapp-scan@main
+        env:
+          LW_ACCOUNT: ${{ secrets.LW_ACCOUNT }}
+          LW_API_KEY: ${{ secrets.LW_API_KEY }}
+          LW_API_SECRET: ${{ secrets.LW_API_SECRET }}
+        with:
+          sources: .
+```
+
+Pin `@main` to a reviewed commit SHA for reproducible use. The caller must check
+out its source first and use a Linux runner with Docker, Node.js >= 18, and `jq`;
+`ubuntu-latest` provides these. Use trusted push/manual triggers and do not pass
+secrets to untrusted pull request code.
+
+Because this action repository is private, allow eligible caller repositories
+under **Settings > Actions > General > Access**, subject to GitHub's sharing
+and organization policies. Alternatively, copy the entire
+`.github/actions/forticnapp-scan` directory into another repository and call
+`uses: ./.github/actions/forticnapp-scan`. Copy both the action metadata and
+renderer, not just the YAML file.
 
 ### Later: add deployment as the final stage
 

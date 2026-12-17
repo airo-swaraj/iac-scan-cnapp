@@ -57,42 +57,15 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      LW_ACCOUNT: ${{ secrets.LW_ACCOUNT }}
-      LW_API_KEY: ${{ secrets.LW_API_KEY }}
-      LW_API_SECRET: ${{ secrets.LW_API_SECRET }}
-
     steps:
-      - name: Check FortiCNAPP credentials are configured
-        shell: bash
-        run: |
-          if [[ -z "$LW_ACCOUNT" || -z "$LW_API_KEY" || -z "$LW_API_SECRET" ]]; then
-            echo "::error::Add LW_ACCOUNT, LW_API_KEY, and LW_API_SECRET under Settings > Secrets and variables > Actions > Repository secrets."
-            exit 1
-          fi
-
       - name: Check out repository
-        id: scan-checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Scan code and publish findings to FortiCNAPP
-        uses: lacework/code-security-action@2c78d64a156f73487dd6d32754886e0df12899d3 # v1
-        with:
-          sources: .
-          target: push
-
-      - name: Verify the IaC report was generated
-        shell: bash
-        run: |
-          report="scan-results/iac/iac-scan.json"
-          if [[ ! -s "$report" ]]; then
-            echo "::error::FortiCNAPP did not produce an IaC report. Check the scanner logs, API credentials, and Code Security entitlement."
-            exit 1
-          fi
-          jq empty "$report"
-
-      - name: Publish readable IaC findings to the run summary
-        if: ${{ always() && !cancelled() && steps.scan-checkout.outcome == 'success' }}
-        run: node scripts/render-iac-report.mjs scan-results/iac/iac-scan.json
+      - name: Scan with FortiCNAPP and report failed findings
+        uses: ./.github/actions/forticnapp-scan
+        env:
+          LW_ACCOUNT: ${{ secrets.LW_ACCOUNT }}
+          LW_API_KEY: ${{ secrets.LW_API_KEY }}
+          LW_API_SECRET: ${{ secrets.LW_API_SECRET }}

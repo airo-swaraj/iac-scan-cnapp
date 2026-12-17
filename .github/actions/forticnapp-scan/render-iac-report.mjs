@@ -77,13 +77,10 @@ export function renderReport(report, context = {}) {
     throw new Error("The GitHub server must be an HTTPS URL without credentials.");
   }
   const repositoryUrl = repository ? `${server.origin}/${repository}` : null;
-  const findings = [...report.findings].sort((a, b) =>
+  const failed = report.findings.filter((finding) => !finding.pass && !finding.isSuppressed).sort((a, b) =>
     severities.indexOf(severityOf(a)) - severities.indexOf(severityOf(b)) ||
     (a.filePath ?? "").localeCompare(b.filePath ?? "") ||
     (a.line ?? 0) - (b.line ?? 0));
-  const failed = findings.filter((finding) => !finding.pass && !finding.isSuppressed);
-  const passed = findings.filter((finding) => finding.pass && !finding.isSuppressed);
-  const suppressed = findings.filter((finding) => finding.isSuppressed);
   const lines = [
     "# FortiCNAPP IaC scan report",
     "",
@@ -98,35 +95,26 @@ export function renderReport(report, context = {}) {
     "",
     "## Overview",
     "",
-    "| Total checks | Failed (active) | Passed | Suppressed |",
-    "| ---: | ---: | ---: | ---: |",
-    `| ${findings.length} | ${failed.length} | ${passed.length} | ${suppressed.length} |`,
-    "",
-    "## Severity breakdown",
-    "",
-    "| Severity | Failed (active) | Passed | Suppressed | Total |",
-    "| --- | ---: | ---: | ---: | ---: |",
-    ...severities.filter((severity) => severity !== "Unknown" ||
-      findings.some((finding) => severityOf(finding) === "Unknown")).map((severity) => {
-      const count = (items) => items.filter((finding) => severityOf(finding) === severity).length;
-      return `| ${severity} | ${count(failed)} | ${count(passed)} | ${count(suppressed)} | ${count(findings)} |`;
-    }),
+    `**Active failed findings: ${failed.length}**`,
+    ...(failed.length ? [
+      "",
+      "## Severity breakdown",
+      "",
+      "| Severity | Failed findings |",
+      "| --- | ---: |",
+      ...severities.filter((severity) => failed.some((finding) => severityOf(finding) === severity))
+        .map((severity) => `| ${severity} | ${failed.filter((finding) => severityOf(finding) === severity).length} |`),
+    ] : []),
     "",
     `## Failed checks (${failed.length})`,
     "",
     failed.length ? findingsTable(failed, repositoryUrl, commit) :
-      (findings.length ? "No active failed checks were reported." : "**No checks were reported. This is not evidence that the code is secure.**"),
+      (report.findings.length ? "No active failed checks were reported." : "**No checks were reported. This is not evidence that the code is secure.**"),
   ];
 
-  for (const [label, items] of [["Passed", passed], ["Suppressed", suppressed]]) {
-    if (items.length) {
-      lines.push("", "<details>", `<summary>${label} checks (${items.length})</summary>`, "",
-        findingsTable(items, repositoryUrl, commit), "", "</details>");
-    }
-  }
   lines.push("", "---",
     "Full scanner output: download **results-push** from this workflow run's **Artifacts** section.",
-    "Passed and suppressed checks are not counted as active failures. No findings have been removed or deduplicated.",
+    "Only failed, unsuppressed checks are shown. Severity counts include these findings only.",
     "");
   const markdown = lines.join("\n");
   if (Buffer.byteLength(markdown, "utf8") > 1_000_000) {
