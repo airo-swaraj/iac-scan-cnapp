@@ -1,0 +1,4 @@
+# Optional overrides:
+# cluster_name       = "iot-learning"
+# kubernetes_version = "1.37"
+# node_instance_type = "t3.small"
