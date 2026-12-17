@@ -173,6 +173,13 @@ It uses Terraform `1.15.5` and runs these steps in order:
 3. Validate the configuration.
 4. Run the tests with a mocked AWS provider.
 
+When updating providers, refresh the lock file for both the Linux CI runner and
+local Apple Silicon Macs, then commit the updated lock file:
+
+```sh
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
+```
+
 **No AWS credentials or GitHub secrets are needed for this CI workflow.**
 It does not run a real AWS plan or apply, create infrastructure, or deploy
 anything. GitHub-hosted runner minutes may count toward your private
