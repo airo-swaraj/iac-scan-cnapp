@@ -172,6 +172,7 @@ The validation job uses Terraform `1.15.5` and runs these steps in order:
 2. Initialize providers with the committed lock file and no state backend.
 3. Validate the configuration.
 4. Run the tests with a mocked AWS provider.
+5. Test the GitHub Actions report renderer with Node.js's built-in test runner.
 
 When updating providers, refresh the lock file for both the Linux CI runner and
 local Apple Silicon Macs, then commit the updated lock file:
@@ -232,6 +233,36 @@ scan reports as the run artifact **results-push**, including the IaC JSON report
 when generated. A successful job means a scan report was generated, **not** that
 the code has no findings. No severity-based blocking policy is configured.
 The public EKS API and other intentional learning-only tradeoffs may be reported.
+
+### Read scan results directly in GitHub
+
+Open **Actions > Terraform CI > select a run > Summary**. The **FortiCNAPP IaC
+scan report** shows:
+
+- Repository, scanned commit, branch, and completion time.
+- Total, actively failed, passed, and suppressed check counts.
+- A severity table that separates failed checks from passed and suppressed ones.
+- Failed checks sorted by severity, with policy IDs, resources, descriptions,
+  and file/line links to the scanned commit.
+- Expandable tables containing every passed or suppressed check.
+
+Developers need access to this GitHub repository, but not to the FortiCNAPP
+console. The existing **results-push** artifact still contains the raw report.
+The summary displays selected finding fields, not the scanner's environment
+metadata or credential files. It does not change policy enforcement or suppress
+findings.
+
+If report generation fails, the summary explicitly says **Report unavailable**
+and the summary step fails rather than displaying a clean result. An empty
+findings array is shown as **No checks were reported**, not as a security pass.
+Reports exceeding GitHub's job-summary size limit fail explicitly and direct
+readers to the full artifact.
+
+To test the formatter locally (Node.js >= 18, no packages to install):
+
+```sh
+node --test tests/render-iac-report.test.mjs
+```
 
 ### Later: add deployment as the final stage
 
