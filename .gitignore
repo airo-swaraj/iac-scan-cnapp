@@ -6,3 +6,6 @@ terraform.tfvars
 *.auto.tfvars
 crash.log
 crash.*.log
+
+# FortiCNAPP API credential downloads.
+/[0-9]*_*.json

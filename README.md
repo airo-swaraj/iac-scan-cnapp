@@ -166,7 +166,7 @@ The workflow in [terraform-ci.yml](.github/workflows/terraform-ci.yml) runs on
 pushes to `main`, pull requests targeting `main`, and manual runs from the
 repository's **Actions > Terraform CI > Run workflow** menu.
 
-It uses Terraform `1.15.5` and runs these steps in order:
+The validation job uses Terraform `1.15.5` and runs these steps in order:
 
 1. Check Terraform formatting.
 2. Initialize providers with the committed lock file and no state backend.
@@ -180,16 +180,58 @@ local Apple Silicon Macs, then commit the updated lock file:
 terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
 ```
 
-**No AWS credentials or GitHub secrets are needed for this CI workflow.**
-It does not run a real AWS plan or apply, create infrastructure, or deploy
-anything. GitHub-hosted runner minutes may count toward your private
-repository's Actions allowance.
+The validation job needs no credentials. After it passes, the **FortiCNAPP IaC
+scan** job runs on pushes to `main` and manual runs from `main`. It uses the
+vendor's Code Security action in push mode to scan this repository and publish
+findings to FortiCNAPP. It does not run on pull requests, so PR checks do not
+expose FortiCNAPP credentials to proposed code. PR-diff scanning and PR comments
+are not configured.
+
+Neither job needs AWS credentials, runs a real AWS plan or apply, creates
+infrastructure, or deploys anything. GitHub-hosted runner minutes may count
+toward your private repository's Actions allowance.
 
 Push changes and open the repository's **Actions** tab to see the run:
 
 ```sh
 git push origin main
 ```
+
+### Configure FortiCNAPP secrets
+
+You need a FortiCNAPP account with Code Security enabled. In the FortiCNAPP
+console, open **Settings > API keys**, create/select a suitable API key, and
+download its credential JSON. Keep that file private; do not paste it into a
+workflow, commit it, or share its contents in chat.
+
+In this GitHub repository, open **Settings > Secrets and variables > Actions >
+Secrets > New repository secret**:
+
+<https://github.com/airo-swaraj/iac-scan-cnapp/settings/secrets/actions>
+
+Add these as **repository secrets**, not plain Actions variables:
+
+| Secret name | Value from your FortiCNAPP credential JSON |
+| --- | --- |
+| `LW_ACCOUNT` | `account`: the FortiCNAPP account/organization domain, such as `your-account.lacework.net`; not your AWS account ID |
+| `LW_API_KEY` | `keyId`: the API key identifier |
+| `LW_API_SECRET` | `secret`: the API secret |
+
+Use the account domain from the downloaded credentials, without an `https://`
+prefix or URL path. Secrets are mapped into environment variables only for the
+scan job. The generated credential JSON filenames are excluded by `.gitignore`;
+files saved under other names must also stay outside Git.
+
+After adding the secrets, open **Actions > Terraform CI > Run workflow**, select
+`main`, and run it. Missing required secrets fail the scan job with an explicit
+message; validation still runs independently. Authentication failures or a
+missing/malformed IaC report must be investigated in the scan job logs.
+
+Findings are published to the FortiCNAPP console. The vendor action also uploads
+scan reports as the run artifact **results-push**, including the IaC JSON report
+when generated. A successful job means a scan report was generated, **not** that
+the code has no findings. No severity-based blocking policy is configured.
+The public EKS API and other intentional learning-only tradeoffs may be reported.
 
 ### Later: add deployment as the final stage
 
@@ -209,3 +251,5 @@ Do not add long-lived AWS access keys or Terraform state files to this repositor
 - [EKS subnet requirements](https://docs.aws.amazon.com/eks/latest/userguide/network-reqs.html)
 - [EKS supported versions](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)
 - [EKS pricing](https://aws.amazon.com/eks/pricing/)
+- [FortiCNAPP GitHub integration](https://docs.fortinet.com/document/forticnapp/latest/administration-guide/825096/github)
+- [FortiCNAPP Code Security action](https://github.com/lacework/code-security-action)
