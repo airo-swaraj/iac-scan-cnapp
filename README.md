@@ -160,6 +160,43 @@ standard support policy.
 They do not verify AWS account permissions, regional capacity, or live cluster
 health; those require a real plan and deployment.
 
+## GitHub Actions CI
+
+The workflow in [terraform-ci.yml](.github/workflows/terraform-ci.yml) runs on
+pushes to `main`, pull requests targeting `main`, and manual runs from the
+repository's **Actions > Terraform CI > Run workflow** menu.
+
+It uses Terraform `1.15.5` and runs these steps in order:
+
+1. Check Terraform formatting.
+2. Initialize providers with the committed lock file and no state backend.
+3. Validate the configuration.
+4. Run the tests with a mocked AWS provider.
+
+**No AWS credentials or GitHub secrets are needed for this CI workflow.**
+It does not run a real AWS plan or apply, create infrastructure, or deploy
+anything. GitHub-hosted runner minutes may count toward your private
+repository's Actions allowance.
+
+Push changes and open the repository's **Actions** tab to see the run:
+
+```sh
+git push origin main
+```
+
+### Later: add deployment as the final stage
+
+Deployment is deliberately not included yet. Before adding it after CI, configure:
+
+- GitHub-to-AWS OIDC authentication with an IAM role restricted to this repository
+  and the intended deployment branch/environment.
+- A persistent remote Terraform state backend with locking, so separate workflow
+  runs manage the same resources.
+- A reviewed AWS plan followed by an explicitly approved apply stage, using a
+  protected GitHub environment where supported.
+
+Do not add long-lived AWS access keys or Terraform state files to this repository.
+
 ## References
 
 - [EKS subnet requirements](https://docs.aws.amazon.com/eks/latest/userguide/network-reqs.html)
