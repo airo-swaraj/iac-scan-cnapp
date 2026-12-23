@@ -74,7 +74,7 @@ AWS: ap-south-1
 
 ### Important learning-only tradeoffs
 
-- The Kubernetes API allows connections from **any IPv4 address (`0.0.0.0/0`)**. AWS IAM authentication and cluster permissions are still required; anonymous access is not granted. Restrict the endpoint for non-disposable use.
+- T he Kubernetes API allows connections from **any IPv4 address (`0.0.0.0/0`)**. AWS IAM authentication and cluster permissions are still required; anonymous access is not granted. Restrict the endpoint for non-disposable use.
 - The worker receives a public IPv4 address for outbound access. This configuration does not open internet ingress for SSH, HTTP, MQTT, or NodePort services.
 - `t3.small` is a small practical starting point, not a guarantee that every application will fit. System pods consume some capacity. The node type must be compatible with the configured x86_64 AMI.
 - One worker means no worker high availability. Node updates/replacement can interrupt workloads and may temporarily add another instance.
